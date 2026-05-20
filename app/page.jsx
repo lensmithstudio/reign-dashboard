@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from "react";
+import { ReignAPI } from '../lib/api';
 
 // ─── BRAND TOKENS ────────────────────────────────────────────────────────────
 const T = {
@@ -439,14 +440,33 @@ function ToolDashboard({ tool, user, onBack }) {
   const [results, setResults] = useState(null);
   const tabs = ["overview","run","results","insights","automation","integrations","settings"];
 
-  const runAgent = () => {
-    setRunning(true); setProgress(0); setResults(null);
-    const iv = setInterval(() => {
-      setProgress(p => {
-        if (p >= 100) { clearInterval(iv); setRunning(false); setResults(true); setTab("results"); return 100; }
-        return p + Math.random()*12;
+  const runAgent = async () => {
+    setRunning(true);
+    setProgress(0);
+    setResults(null);
+    
+    try {
+      const progressInterval = setInterval(() => {
+        setProgress(p => Math.min(p + 5, 90));
+      }, 200);
+      
+      const result = await ReignAPI.runAgent({
+        message: jd || 'Test agent run',
+        org_id: user.org_id || 'default',
+        tool_id: tool.id
       });
-    }, 150);
+      
+      clearInterval(progressInterval);
+      setProgress(100);
+      setResults({ success: true, output: result });
+      setTab("results");
+      
+    } catch (error) {
+      console.error('Agent run failed:', error);
+      setResults({ success: false, error: error.message });
+    } finally {
+      setRunning(false);
+    }
   };
 
   const mockResults = tool.id === "resume_screener" ? [
